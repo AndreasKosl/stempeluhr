@@ -2,12 +2,12 @@ import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@a
 import { FormsModule } from '@angular/forms';
 import { exportBackup, parseBackup } from '../core/backup';
 import { Calc } from '../core/calc';
-import { shareOrDownload } from '../core/calendar';
 import { fmtDuration, parseDuration, todayKey } from '../core/date-utils';
 import { Geo, PlaceResult } from '../core/geo';
 import { STATES } from '../core/holidays';
 import { OfficeLocation, OvertimeAdjustment, PLACE_LABELS, Settings, WorkPlan, emptyData, uid } from '../core/models';
 import { Store } from '../core/store';
+import { shareFile } from '../core/files';
 import { Ui } from '../core/ui';
 import { APP_VERSION, Updates } from '../core/updates';
 import { Icon } from '../shared/icon';
@@ -181,7 +181,7 @@ export class EinstellungenPage {
   async exportData() {
     const name = `stempeluhr-backup-${todayKey()}.json`;
     try {
-      const r = await shareOrDownload(exportBackup(this.store.data()), name, 'application/json');
+      const r = await shareFile(exportBackup(this.store.data()), name, 'application/json');
       this.ui.show(r === 'shared' ? 'Backup geteilt' : 'Backup gespeichert');
     } catch {
       /* abgebrochen */

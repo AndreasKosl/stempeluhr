@@ -36,7 +36,7 @@ import { ChangeDetectionStrategy, Component, input, output } from '@angular/core
       overflow-y: auto;
       background: var(--surface-low);
       border-radius: 28px 28px 0 0;
-      padding: 8px 20px calc(env(safe-area-inset-bottom) + 16px);
+      padding: 8px 20px calc(var(--safe-area-inset-bottom, env(safe-area-inset-bottom)) + 16px);
       animation: up 0.25s cubic-bezier(0.2, 0, 0, 1);
     }
     .handle {

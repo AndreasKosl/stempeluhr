@@ -186,7 +186,9 @@
   <div class="card col">
     <p class="muted-text small" style="margin: 0">Installierte Version: {{ version }}</p>
     @if (updates.ready()) {
-      <button class="btn block" type="button" (click)="updates.reload()"><app-icon name="sync" [size]="18" /> Neue Version laden</button>
+      <button class="btn block" type="button" (click)="updates.download()">
+        <app-icon name="download" [size]="18" /> Version {{ updates.latest()?.version }} herunterladen
+      </button>
     } @else {
       <button class="btn tonal block" type="button" [disabled]="updates.checking()" (click)="updates.check()">
         <app-icon name="sync" [size]="18" /> {{ updates.checking() ? 'Suche …' : 'Nach Updates suchen' }}
@@ -195,7 +197,7 @@
   </div>
 
   <p class="muted-text small center">
-    Stempeluhr · <a href="3rdpartylicenses.txt" target="_blank" rel="noopener">Open-Source-Lizenzen</a>
+    Stempeluhr · <a href="3rdpartylicenses.txt">Open-Source-Lizenzen</a>
   </p>
 </div>
 

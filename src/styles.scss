@@ -122,7 +122,7 @@ a {
   align-items: center;
   gap: 4px;
   min-height: 64px;
-  padding: calc(env(safe-area-inset-top) + 8px) 8px 8px 16px;
+  padding: calc(var(--safe-area-inset-top, env(safe-area-inset-top)) + 8px) 8px 8px 16px;
   background: var(--surface);
   h1 {
     flex: 1;
@@ -141,7 +141,7 @@ a {
 }
 
 .content {
-  padding: 0 16px calc(var(--nav-h) + env(safe-area-inset-bottom) + 96px);
+  padding: 0 16px calc(var(--nav-h) + var(--safe-area-inset-bottom, env(safe-area-inset-bottom)) + 96px);
   display: flex;
   flex-direction: column;
   gap: 12px;
@@ -381,7 +381,7 @@ a {
 .fab {
   position: fixed;
   right: 16px;
-  bottom: calc(var(--nav-h) + env(safe-area-inset-bottom) + 16px);
+  bottom: calc(var(--nav-h) + var(--safe-area-inset-bottom, env(safe-area-inset-bottom)) + 16px);
   z-index: 6;
   display: inline-flex;
   align-items: center;

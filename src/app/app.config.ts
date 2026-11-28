@@ -1,8 +1,7 @@
-import { ApplicationConfig, LOCALE_ID, isDevMode, provideBrowserGlobalErrorListeners } from '@angular/core';
+import { ApplicationConfig, LOCALE_ID, provideBrowserGlobalErrorListeners } from '@angular/core';
 import { registerLocaleData } from '@angular/common';
 import localeDe from '@angular/common/locales/de';
 import { provideRouter, withComponentInputBinding, withHashLocation } from '@angular/router';
-import { provideServiceWorker } from '@angular/service-worker';
 import { routes } from './app.routes';
 
 registerLocaleData(localeDe);
@@ -10,12 +9,8 @@ registerLocaleData(localeDe);
 export const appConfig: ApplicationConfig = {
   providers: [
     provideBrowserGlobalErrorListeners(),
-    // Hash-Routing: funktioniert auf jedem statischen Hosting (z. B. GitHub Pages) ohne Server-Rewrites
+    // Hash-Routing: die App wird aus den lokalen Assets der Android-Hülle geladen
     provideRouter(routes, withComponentInputBinding(), withHashLocation()),
     { provide: LOCALE_ID, useValue: 'de-DE' },
-    provideServiceWorker('ngsw-worker.js', {
-      enabled: !isDevMode(),
-      registrationStrategy: 'registerImmediately',
-    }),
   ],
 };
