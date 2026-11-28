@@ -16,6 +16,11 @@ export interface TimeEntry {
   /** Notiz – bei Uni z. B. Fach/Modul */
   note?: string;
   updatedAt?: number;
+  /** automatisch per Geofence gestempelt */
+  source?: 'geofence';
+  /** IDs der nativen Stempel-Ereignisse – für „Rückgängig“ aus der Benachrichtigung */
+  startEventId?: string;
+  endEventId?: string;
 }
 
 export type AbsenceType = 'urlaub' | 'krank' | 'sonderurlaub' | 'feiertag' | 'abbau';
@@ -62,6 +67,32 @@ export interface OfficeLocation {
 
 export type ThemeMode = 'system' | 'light' | 'dark';
 
+/** Automatisch stempeln beim Betreten/Verlassen eines Büro-Standorts */
+export interface GeofenceSettings {
+  enabled: boolean;
+  /** Minuten, die zum Ankunftszeitpunkt addiert werden (Weg vom Auto ins Büro) */
+  delayInMin: number;
+  /** Minuten, die vom Verlassenszeitpunkt abgezogen werden (Weg vom Büro zum Auto) */
+  delayOutMin: number;
+  /** Wochentage fürs Einstempeln, 0 = Montag */
+  days: number[];
+  /** Uhrzeitfenster fürs Einstempeln */
+  inFrom: string;
+  inUntil: string;
+}
+
+export interface NotifySettings {
+  /** Bestätigung nach automatischem Stempeln */
+  geofence: boolean;
+  /** Sollzeit erreicht */
+  target: boolean;
+  /** 6 h ohne 30 min / 9 h ohne 45 min Pause */
+  breaks: boolean;
+  /** abends noch eingestempelt */
+  forgot: boolean;
+  forgotAt: string;
+}
+
 export interface Settings {
   /** Bundesland-Kürzel, z. B. NW */
   state: string;
@@ -75,6 +106,8 @@ export interface Settings {
   /** Gerätekalender für Abwesenheiten; `null` = noch nie gewählt (dann wird „Arbeit“ vorgeschlagen), '' = aus */
   calendarId: string | null;
   calendarIncludeHolidays: boolean;
+  geofence: GeofenceSettings;
+  notify: NotifySettings;
   theme: ThemeMode;
 }
 
@@ -131,6 +164,8 @@ export function defaultSettings(): Settings {
     defaultPlace: 'homeoffice',
     calendarId: null,
     calendarIncludeHolidays: false,
+    geofence: { enabled: false, delayInMin: 5, delayOutMin: 5, days: [0, 1, 2, 3, 4], inFrom: '05:00', inUntil: '13:00' },
+    notify: { geofence: true, target: true, breaks: true, forgot: true, forgotAt: '20:00' },
     theme: 'system',
   };
 }

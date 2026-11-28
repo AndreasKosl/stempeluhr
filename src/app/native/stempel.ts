@@ -1,4 +1,5 @@
-import { Capacitor, PermissionState, registerPlugin } from '@capacitor/core';
+import { Capacitor, PermissionState, PluginListenerHandle, registerPlugin } from '@capacitor/core';
+import { GeofenceSettings, NotifySettings, OfficeLocation, Place } from '../core/models';
 
 /** Gegenstück zu android/app/src/main/java/io/github/andreaskosl/stempeluhr/StempelPlugin.java */
 
@@ -26,6 +27,42 @@ export interface AllDayEvent {
   adopt?: boolean;
 }
 
+/** Vom nativen Geofence erzeugt, von Angular übernommen */
+export interface NativeEvent {
+  id: string;
+  type: 'kommen' | 'gehen' | 'undo';
+  /** Stempelzeit in Epoch-ms (Verzögerung bereits eingerechnet) */
+  at: number;
+  createdAt: number;
+  place?: Place;
+  office?: string;
+  /** bei undo: ID des zurückgenommenen Ereignisses */
+  ref?: string;
+}
+
+export interface Reminder {
+  id: number;
+  at: number;
+  title: string;
+  text: string;
+}
+
+export interface NativeSnapshot {
+  geofence: GeofenceSettings;
+  offices: OfficeLocation[];
+  notify: NotifySettings;
+  /** Soll, bereits gearbeitete Zeit und Pausen je Tag (heute + 14 Tage) für vorläufige Erinnerungen */
+  days: Record<string, { targetMin: number; workedMin: number; pauseMin: number }>;
+  running: { start: number; place: Place; eventId?: string } | null;
+  reminders: Reminder[];
+}
+
+export interface NativeStatus {
+  /** 'active' | 'disabled' | 'error: …' */
+  geofence: string;
+  exactAlarms: boolean;
+}
+
 export interface StempelPlugin {
   checkPermissions(): Promise<StempelPermissions>;
   requestPermissions(o: { permissions: StempelPermission[] }): Promise<StempelPermissions>;
@@ -34,6 +71,11 @@ export interface StempelPlugin {
   listCalendars(): Promise<{ calendars: DeviceCalendar[] }>;
   upsertAllDayEvent(e: AllDayEvent): Promise<{ eventId: string; action: 'created' | 'updated' | 'adopted' }>;
   deleteEvent(o: { eventId: string }): Promise<{ deleted: boolean }>;
+
+  configure(s: NativeSnapshot): Promise<NativeStatus>;
+  takePendingEvents(): Promise<{ events: NativeEvent[] }>;
+  getStatus(): Promise<NativeStatus>;
+  addListener(event: 'pendingEvents', fn: () => void): Promise<PluginListenerHandle>;
 }
 
 /**

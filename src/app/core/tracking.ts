@@ -1,6 +1,7 @@
 import { Injectable, inject } from '@angular/core';
 import { Calc } from './calc';
-import { fmtDuration, nowMinute, nowMs, timeToTs, todayKey } from './date-utils';
+import { NativeEvent } from '../native/stempel';
+import { MINUTE, fmtDuration, fmtTime, nowMinute, nowMs, timeToTs, todayKey } from './date-utils';
 import { Geo } from './geo';
 import { PLACE_LABELS, Place } from './models';
 import { Store } from './store';
@@ -14,7 +15,7 @@ export class Tracking {
   private geo = inject(Geo);
   private ui = inject(Ui);
 
-  /** @param place fester Arbeitsort (z. B. vom MacroDroid-Geofence) – überspringt die GPS-Erkennung */
+  /** @param place fester Arbeitsort – überspringt die GPS-Erkennung */
   async startWork(place?: Place) {
     if (this.calc.runningWork()) return;
     const s = this.store.data().settings;
@@ -59,16 +60,64 @@ export class Tracking {
 
   stop() {
     const now = nowMinute();
-    const p = this.calc.runningPause();
-    if (p) this.store.updateEntry(p.id, { end: now });
     const w = this.calc.runningWork();
+    this.endWork(now);
     if (!w) return;
-    this.store.updateEntry(w.id, { end: now });
     const t = this.calc.day(todayKey(), now);
     let msg = `Ausgestempelt · heute ${fmtDuration(t.workedMin)} h`;
     if (t.workedMin > 9 * 60 && t.pauseMin < 45) msg += ' · Hinweis: ab 9 h sind 45 min Pause vorgeschrieben';
     else if (t.workedMin > 6 * 60 && t.pauseMin < 30) msg += ' · Hinweis: ab 6 h sind 30 min Pause vorgeschrieben';
     this.ui.show(msg, undefined, 6000);
+  }
+
+  /** Beendet laufende Pause und Arbeitszeit zum Zeitpunkt `at` (nie vor ihrem Beginn). */
+  private endWork(at: number, endEventId?: string) {
+    const p = this.calc.runningPause();
+    if (p) this.store.updateEntry(p.id, { end: Math.max(p.start, at) });
+    const w = this.calc.runningWork();
+    if (w) this.store.updateEntry(w.id, { end: Math.max(w.start, at), ...(endEventId ? { endEventId } : {}) });
+  }
+
+  /**
+   * Übernimmt Stempel-Ereignisse des nativen Geofence (mit ihren ursprünglichen Zeitpunkten).
+   * „Rückgängig“ hebt ein Ereignis aus demselben Stapel auf oder macht ein bereits übernommenes rückgängig.
+   * @return Kurzbeschreibung für die Snackbar, oder null wenn nichts passiert ist
+   */
+  applyNativeEvents(events: NativeEvent[]): string | null {
+    const undone = new Set(events.filter((e) => e.type === 'undo' && e.ref).map((e) => e.ref!));
+    const done: string[] = [];
+    for (const e of events) {
+      if (e.type !== 'undo' && undone.has(e.id)) continue;
+      if (e.type === 'kommen') {
+        if (this.calc.runningWork()) continue;
+        this.store.addEntry({
+          kind: 'work',
+          start: Math.floor(e.at / MINUTE) * MINUTE,
+          end: null,
+          place: e.place ?? 'buero',
+          placeAuto: true,
+          source: 'geofence',
+          startEventId: e.id,
+        });
+        done.push(`eingestempelt ${fmtTime(e.at)}`);
+      } else if (e.type === 'gehen') {
+        if (!this.calc.runningWork()) continue;
+        this.endWork(Math.floor(e.at / MINUTE) * MINUTE, e.id);
+        done.push(`ausgestempelt ${fmtTime(e.at)}`);
+      } else if (e.type === 'undo' && e.ref && !events.some((x) => x.id === e.ref)) {
+        const entries = this.store.data().entries;
+        const started = entries.find((x) => x.startEventId === e.ref);
+        const ended = entries.find((x) => x.endEventId === e.ref);
+        if (started) {
+          this.store.deleteEntry(started.id);
+          done.push('Einstempeln zurückgenommen');
+        } else if (ended && !this.calc.runningWork()) {
+          this.store.updateEntry(ended.id, { end: null, endEventId: undefined });
+          done.push('Ausstempeln zurückgenommen');
+        }
+      }
+    }
+    return done.length ? `Automatisch ${done.join(', ')}` : null;
   }
 
   /** Trägt die Standard-Mittagspause (z. B. 11:30–12:00) für einen Tag ein. */

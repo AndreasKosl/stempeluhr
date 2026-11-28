@@ -135,6 +135,98 @@
     </div>
   }
 
+  <!-- Automatisch stempeln -->
+  <h3 class="section-title">Automatisch stempeln</h3>
+  <div class="card col">
+    @if (!bridge.available) {
+      <p class="muted-text small" style="margin: 0">Automatisches Stempeln per Standort gibt es nur in der Android-App.</p>
+    } @else {
+      <label class="switch-row">
+        <span class="main">
+          <span>Beim Betreten und Verlassen des Büros</span>
+          <span class="supporting">Nutzt die Büro-Standorte oben · stempelt ohne Rückfrage und meldet sich per Benachrichtigung</span>
+        </span>
+        <input type="checkbox" [ngModel]="s().geofence.enabled" (ngModelChange)="setGeofenceEnabled($event)" />
+      </label>
+      @if (s().geofence.enabled) {
+        <div class="form-grid">
+          <div class="field">
+            <label for="gf-in">Weg zum Büro (min)</label>
+            <input id="gf-in" type="number" inputmode="numeric" min="0" max="60" [ngModel]="s().geofence.delayInMin" (ngModelChange)="updateGeofence({ delayInMin: clamp($event, 0, 60) })" />
+            <span class="hint">wird zur Ankunft addiert</span>
+          </div>
+          <div class="field">
+            <label for="gf-out">Weg zum Auto (min)</label>
+            <input id="gf-out" type="number" inputmode="numeric" min="0" max="60" [ngModel]="s().geofence.delayOutMin" (ngModelChange)="updateGeofence({ delayOutMin: clamp($event, 0, 60) })" />
+            <span class="hint">wird vom Verlassen abgezogen</span>
+          </div>
+          <div class="field">
+            <label for="gf-from">Einstempeln ab</label>
+            <input id="gf-from" type="time" [ngModel]="s().geofence.inFrom" (ngModelChange)="updateGeofence({ inFrom: $event || '00:00' })" />
+          </div>
+          <div class="field">
+            <label for="gf-until">bis</label>
+            <input id="gf-until" type="time" [ngModel]="s().geofence.inUntil" (ngModelChange)="updateGeofence({ inUntil: $event || '23:59' })" />
+          </div>
+        </div>
+        <div class="chips" role="group" aria-label="Wochentage">
+          @for (d of wd; track d; let i = $index) {
+            <button type="button" class="chip" [class.on]="s().geofence.days.includes(i)" (click)="toggleGeofenceDay(i)">{{ d }}</button>
+          }
+        </div>
+        <p class="muted-text small" style="margin: 0">
+          Ausgestempelt wird beim Verlassen zu jeder Uhrzeit, aber nur wenn die laufende Arbeitszeit im Büro ist.
+          Wer kürzer bleibt als beide Wege zusammen, wird nicht gestempelt.
+        </p>
+        @if (!bridge.granted('location')) {
+          <button class="btn block" type="button" (click)="bridge.request('location')"><app-icon name="my_location" [size]="18" /> Standortzugriff erlauben</button>
+        } @else if (!bridge.granted('backgroundLocation')) {
+          <button class="btn block" type="button" (click)="requestBackground()"><app-icon name="my_location" [size]="18" /> Standort „Immer zulassen“</button>
+          <span class="hint">Nötig, damit das Büro auch bei geschlossener App erkannt wird.</span>
+        } @else if (geofenceState(); as st) {
+          <p class="small" style="margin: 0" [class.neg]="st.error">{{ st.text }}</p>
+        }
+      }
+    }
+  </div>
+
+  <!-- Benachrichtigungen -->
+  <h3 class="section-title">Benachrichtigungen</h3>
+  <div class="card col">
+    @if (!bridge.available) {
+      <p class="muted-text small" style="margin: 0">Benachrichtigungen gibt es nur in der Android-App.</p>
+    } @else {
+      @if (!bridge.granted('notifications')) {
+        <button class="btn block" type="button" (click)="bridge.request('notifications')"><app-icon name="notifications" [size]="18" /> Benachrichtigungen erlauben</button>
+      }
+      <label class="switch-row">
+        <span class="main"><span>Automatisch gestempelt</span><span class="supporting">Bestätigung mit „Rückgängig“</span></span>
+        <input type="checkbox" [ngModel]="s().notify.geofence" (ngModelChange)="updateNotify({ geofence: $event })" />
+      </label>
+      <label class="switch-row">
+        <span class="main"><span>Sollzeit erreicht</span><span class="supporting">Zum voraussichtlichen Feierabend</span></span>
+        <input type="checkbox" [ngModel]="s().notify.target" (ngModelChange)="updateNotify({ target: $event })" />
+      </label>
+      <label class="switch-row">
+        <span class="main"><span>Pausen</span><span class="supporting">Nach 6 h ohne 30 min und nach 9 h ohne 45 min Pause</span></span>
+        <input type="checkbox" [ngModel]="s().notify.breaks" (ngModelChange)="updateNotify({ breaks: $event })" />
+      </label>
+      <label class="switch-row">
+        <span class="main"><span>Ausstempeln vergessen</span><span class="supporting">Wenn die Arbeitszeit abends noch läuft</span></span>
+        <input type="checkbox" [ngModel]="s().notify.forgot" (ngModelChange)="updateNotify({ forgot: $event })" />
+      </label>
+      @if (s().notify.forgot) {
+        <div class="field">
+          <label for="nf-at">Erinnern um</label>
+          <input id="nf-at" type="time" [ngModel]="s().notify.forgotAt" (ngModelChange)="updateNotify({ forgotAt: $event || '20:00' })" />
+        </div>
+      }
+      @if (bridge.status()?.exactAlarms === false) {
+        <p class="muted-text small" style="margin: 0">Exakte Alarme sind nicht erlaubt – Erinnerungen können sich um einige Minuten verspäten.</p>
+      }
+    }
+  </div>
+
   <!-- Kalender -->
   <h3 class="section-title">Kalender</h3>
   <div class="card col">

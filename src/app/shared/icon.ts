@@ -1,6 +1,7 @@
 import { ChangeDetectionStrategy, Component, ViewEncapsulation, computed, input } from '@angular/core';
 import {
   LucideArrowLeft,
+  LucideBell,
   LucideBuilding,
   LucideCalendarDays,
   LucideCalendarPlus,
@@ -60,6 +61,7 @@ const ICONS: Record<string, LucideIcon> = {
   location: LucideMapPin,
   lunch: LucideUtensils,
   my_location: LucideLocateFixed,
+  notifications: LucideBell,
   office: LucideBuilding,
   pause: LucidePause,
   plan: LucideFileText,

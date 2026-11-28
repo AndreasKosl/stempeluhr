@@ -3,10 +3,11 @@ import { FormsModule } from '@angular/forms';
 import { exportBackup, parseBackup } from '../core/backup';
 import { Calc } from '../core/calc';
 import { CalendarSync } from '../core/calendar';
+import { NativeBridge } from '../core/native-bridge';
 import { fmtDuration, parseDuration, todayKey } from '../core/date-utils';
 import { Geo, PlaceResult } from '../core/geo';
 import { STATES } from '../core/holidays';
-import { OfficeLocation, OvertimeAdjustment, PLACE_LABELS, Settings, WorkPlan, emptyData, uid } from '../core/models';
+import { GeofenceSettings, NotifySettings, OfficeLocation, OvertimeAdjustment, PLACE_LABELS, Settings, WorkPlan, emptyData, uid } from '../core/models';
 import { Stempel } from '../native/stempel';
 import { Store } from '../core/store';
 import { shareFile } from '../core/files';
@@ -37,6 +38,15 @@ export class EinstellungenPage {
   protected readonly version = APP_VERSION;
   protected updates = inject(Updates);
   protected cal = inject(CalendarSync);
+  protected bridge = inject(NativeBridge);
+
+  protected geofenceState = computed(() => {
+    const st = this.bridge.status()?.geofence ?? 'disabled';
+    const n = this.s().offices.length;
+    if (st === 'active') return { error: false, text: `Aktiv für ${n} Büro-Standort${n === 1 ? '' : 'e'}.` };
+    if (st.startsWith('error')) return { error: true, text: `Geofence nicht aktiv: ${st.replace(/^error:\s*/, '')}` };
+    return { error: false, text: 'Wird eingerichtet …' };
+  });
 
   protected s = computed(() => this.store.data().settings);
   protected plans = computed(() => [...this.calc.plans()].reverse());
@@ -60,6 +70,43 @@ export class EinstellungenPage {
 
   update(s: Partial<Settings>) {
     this.store.updateSettings(s);
+  }
+
+  updateGeofence(g: Partial<GeofenceSettings>) {
+    this.update({ geofence: { ...this.s().geofence, ...g } });
+  }
+
+  updateNotify(n: Partial<NotifySettings>) {
+    this.update({ notify: { ...this.s().notify, ...n } });
+  }
+
+  toggleGeofenceDay(i: number) {
+    const days = this.s().geofence.days;
+    this.updateGeofence({ days: days.includes(i) ? days.filter((d) => d !== i) : [...days, i].sort() });
+  }
+
+  async setGeofenceEnabled(on: boolean) {
+    if (on && !this.s().offices.length) {
+      this.ui.show('Bitte zuerst einen Büro-Standort anlegen');
+      this.updateGeofence({ enabled: false });
+      return;
+    }
+    this.updateGeofence({ enabled: on });
+    if (!on) return;
+    if (!this.bridge.granted('location') && !(await this.bridge.request('location'))) return;
+    if (!this.bridge.granted('notifications')) await this.bridge.request('notifications');
+    if (!this.bridge.granted('backgroundLocation')) await this.requestBackground();
+  }
+
+  /** Android zeigt dafür die App-Einstellungen („Immer zulassen“) */
+  async requestBackground() {
+    if (!(await this.bridge.request('backgroundLocation'))) {
+      this.ui.show('Bitte unter Berechtigungen → Standort „Immer zulassen“ wählen', { label: 'Öffnen', run: () => this.openAppSettings() }, 8000);
+    }
+  }
+
+  clamp(v: unknown, min: number, max: number) {
+    return Math.min(max, Math.max(min, Math.round(this.num(v, min))));
   }
 
   async changeCalendar(id: string) {

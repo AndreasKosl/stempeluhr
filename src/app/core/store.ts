@@ -165,6 +165,7 @@ type LegacySettings = Settings & { googleClientId?: string; googleCalendarId?: s
 
 export function normalize(d: Partial<AppData>): AppData {
   const base = emptyData();
+  const defaults = defaultSettings();
   const { googleClientId: _c, googleCalendarId: _g, ...settings } = (d.settings ?? {}) as Partial<LegacySettings>;
   return {
     ...base,
@@ -179,6 +180,11 @@ export function normalize(d: Partial<AppData>): AppData {
     adjustments: d.adjustments ?? [],
     // Gerätekalender-IDs sind Zahlen; Google-API-IDs der PWA lassen sich hier nicht löschen
     pendingCalendarDeletes: (d.pendingCalendarDeletes ?? []).filter((x) => /^\d+$/.test(x)),
-    settings: { ...defaultSettings(), ...settings },
+    settings: {
+      ...defaults,
+      ...settings,
+      geofence: { ...defaults.geofence, ...(settings.geofence ?? {}) },
+      notify: { ...defaults.notify, ...(settings.notify ?? {}) },
+    },
   };
 }

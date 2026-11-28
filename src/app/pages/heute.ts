@@ -53,17 +53,7 @@ export class HeutePage {
   protected remaining = computed(() => Math.max(0, this.t().targetMin - this.t().workedMin));
 
   /** Voraussichtliches Arbeitsende inkl. noch bevorstehender eingetragener Pausen */
-  protected endEstimate = computed(() => {
-    if (!this.calc.runningWork() || this.calc.runningPause()) return null;
-    const now = this.clock.now();
-    const rem = this.remaining();
-    if (rem <= 0) return null;
-    let end = now + rem * 60_000;
-    for (const e of this.t().entries) {
-      if (e.kind === 'pause' && e.end && e.end > now && e.start < end) end += e.end - Math.max(e.start, now);
-    }
-    return end;
-  });
+  protected endEstimate = computed(() => this.calc.endEstimate(this.t(), this.clock.now()));
 
   protected lunchDone = computed(() => {
     const s = this.settings();

@@ -33,6 +33,20 @@
                 android:name="android.support.FILE_PROVIDER_PATHS"
                 android:resource="@xml/file_paths"></meta-data>
         </provider>
+
+        <!-- Automatisch stempeln: Geofence-Übergänge, auch bei geschlossener App -->
+        <receiver android:name=".GeofenceReceiver" android:exported="false" />
+        <!-- fällige Erinnerungen -->
+        <receiver android:name=".ReminderReceiver" android:exported="false" />
+        <!-- „Rückgängig“ in Benachrichtigungen -->
+        <receiver android:name=".NotificationActionReceiver" android:exported="false" />
+        <!-- Geofences und Alarme nach Neustart/Update neu setzen -->
+        <receiver android:name=".BootReceiver" android:exported="false">
+            <intent-filter>
+                <action android:name="android.intent.action.BOOT_COMPLETED" />
+                <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
+            </intent-filter>
+        </receiver>
     </application>
 
     <!-- Permissions -->
@@ -41,4 +55,14 @@
     <!-- Abwesenheiten in den Gerätekalender schreiben -->
     <uses-permission android:name="android.permission.READ_CALENDAR" />
     <uses-permission android:name="android.permission.WRITE_CALENDAR" />
+    <!-- Arbeitsort beim Einstempeln und Geofences ums Büro (auch im Hintergrund) -->
+    <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />
+    <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />
+    <uses-permission android:name="android.permission.ACCESS_BACKGROUND_LOCATION" />
+    <!-- Bestätigungen und Erinnerungen -->
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+    <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
+    <!-- pünktliche Erinnerungen; die App wird nicht über Google Play verteilt -->
+    <uses-permission android:name="android.permission.USE_EXACT_ALARM" />
+    <uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM" android:maxSdkVersion="32" />
 </manifest>

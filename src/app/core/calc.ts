@@ -185,6 +185,21 @@ export class Calc {
     };
   }
 
+  /**
+   * Voraussichtliches Arbeitsende eines laufenden Tages inkl. noch bevorstehender eingetragener Pausen.
+   * null, wenn keine Arbeitszeit läuft, gerade Pause ist oder das Soll schon erreicht ist.
+   */
+  endEstimate(t: DayInfo, now: number): number | null {
+    if (!this.runningWork() || this.runningPause()) return null;
+    const rem = t.targetMin - t.workedMin;
+    if (rem <= 0) return null;
+    let end = now + rem * MINUTE;
+    for (const e of t.entries) {
+      if (e.kind === 'pause' && e.end && e.end > now && e.start < end) end += e.end - Math.max(e.start, now);
+    }
+    return end;
+  }
+
   /** Summe der Tagesdifferenzen ab Trackingbeginn bis einschließlich `to` (ohne Korrekturen) */
   private diffUntil(to: string): number {
     const start = this.trackingStart();
