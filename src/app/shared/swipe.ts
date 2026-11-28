@@ -1,17 +1,23 @@
-import { Directive, ElementRef, inject, output } from '@angular/core';
+import { ApplicationRef, Directive, ElementRef, inject, output } from '@angular/core';
 
-/** Ab dieser Strecke (px) wird gewechselt – oder früher bei einem schnellen Wisch */
-const DISTANCE = 80;
+/** Ab diesem Anteil der Breite wird gewechselt – oder früher bei einem schnellen Wisch */
+const DISTANCE_RATIO = 0.3;
 const FLICK_DISTANCE = 30;
-const FLICK_SPEED = 0.4; // px/ms
+const FLICK_SPEED = 0.35; // px/ms
+const EASE_OUT = 'cubic-bezier(0.2, 0.8, 0.3, 1)';
 
 /**
- * Horizontales Wischen per Touch. Der Inhalt folgt dem Finger; beim Loslassen
- * wird `swipe` mit +1 (nach links gewischt → weiter) bzw. -1 (nach rechts → zurück) ausgelöst.
+ * Seitenweises Blättern per Touch (Karussell). Die Direktive sitzt auf einem Streifen,
+ * der neben der aktuellen Seite links die vorherige und rechts die nächste Seite enthält
+ * (per CSS außerhalb des sichtbaren Bereichs). Der Streifen folgt dem Finger, sodass die
+ * Nachbarseite nahtlos hereingleitet. Am Ende der Animation wird `swipe` mit +1 (weiter)
+ * bzw. -1 (zurück) ausgelöst, synchron neu gerendert und der Streifen zurückgesetzt –
+ * die neue aktuelle Seite steht damit exakt dort, wo eben noch die Nachbarseite war.
  * Vertikales Scrollen bleibt dem Browser überlassen (touch-action: pan-y).
  */
 @Directive({
   selector: '[appSwipe]',
+  exportAs: 'appSwipe',
   host: {
     style: 'touch-action: pan-y pinch-zoom',
     '(pointerdown)': 'onDown($event)',
@@ -24,12 +30,15 @@ export class Swipe {
   readonly swipe = output<1 | -1>();
 
   private el: HTMLElement = inject(ElementRef).nativeElement;
+  private appRef = inject(ApplicationRef);
   private id: number | null = null;
   private x0 = 0;
   private y0 = 0;
-  private t0 = 0;
   private dx = 0;
+  /** Letzte Bewegungsproben für die Wischgeschwindigkeit */
+  private samples: { x: number; t: number }[] = [];
   private lock: 'h' | 'v' | null = null;
+  private busy = false;
   private swallowClick = false;
 
   constructor() {
@@ -46,13 +55,19 @@ export class Swipe {
     );
   }
 
+  /** Programmatisch blättern (z. B. Pfeil-Buttons) – mit derselben Animation */
+  go(dir: 1 | -1) {
+    if (this.busy || this.id !== null) return;
+    this.animateTo(0, dir, 260, 'cubic-bezier(0.4, 0, 0.2, 1)');
+  }
+
   protected onDown(e: PointerEvent) {
-    if (e.pointerType === 'mouse' || !e.isPrimary) return;
+    if (e.pointerType === 'mouse' || !e.isPrimary || this.busy) return;
     this.id = e.pointerId;
     this.x0 = e.clientX;
     this.y0 = e.clientY;
-    this.t0 = e.timeStamp;
     this.dx = 0;
+    this.samples = [{ x: e.clientX, t: e.timeStamp }];
     this.lock = null;
     this.swallowClick = false;
   }
@@ -64,69 +79,83 @@ export class Swipe {
     if (!this.lock) {
       if (Math.hypot(dx, dy) < 10) return;
       this.lock = Math.abs(dx) > Math.abs(dy) ? 'h' : 'v';
-      if (this.lock === 'h') {
-        this.el.setPointerCapture(e.pointerId);
-        this.el.style.transition = 'none';
-        this.el.style.opacity = '';
-      }
+      if (this.lock === 'h') this.el.setPointerCapture(e.pointerId);
     }
     if (this.lock !== 'h') return;
+    // Ab dem Einrasten 1:1 mitziehen, ohne Sprung um die Totzone
     this.dx = dx;
-    this.el.style.transform = `translateX(${dx}px)`;
+    this.samples.push({ x: e.clientX, t: e.timeStamp });
+    if (this.samples.length > 5) this.samples.shift();
+    this.el.style.transform = `translate3d(${dx}px, 0, 0)`;
   }
 
   protected onUp(e: PointerEvent) {
     if (e.pointerId !== this.id) return;
     const horizontal = this.lock === 'h';
     const dx = this.dx;
-    const speed = Math.abs(dx) / Math.max(1, e.timeStamp - this.t0);
-    this.reset();
+    const velocity = this.velocity(e);
+    this.id = null;
+    this.lock = null;
     if (!horizontal) return;
     this.swallowClick = true;
     setTimeout(() => (this.swallowClick = false), 400);
-    const commit = Math.abs(dx) > DISTANCE || (Math.abs(dx) > FLICK_DISTANCE && speed > FLICK_SPEED);
-    if (commit) this.slide(dx < 0 ? 1 : -1);
-    else this.snapBack();
+
+    const width = this.el.clientWidth;
+    // Wischrichtung aus Strecke, bei schnellem Wisch aus der Geschwindigkeit
+    let dir: 1 | -1 | 0 = 0;
+    if (Math.abs(velocity) > FLICK_SPEED && Math.abs(dx) > FLICK_DISTANCE && Math.sign(velocity) === Math.sign(dx)) {
+      dir = dx < 0 ? 1 : -1;
+    } else if (Math.abs(dx) > width * DISTANCE_RATIO) {
+      dir = dx < 0 ? 1 : -1;
+    }
+
+    const target = dir ? -dir * width : 0;
+    const remaining = Math.abs(target - dx);
+    // Restweg mit etwa der Fingergeschwindigkeit, aber in vernünftigen Grenzen
+    const speed = Math.max(Math.abs(velocity), 1.2);
+    const duration = Math.min(320, Math.max(140, remaining / speed));
+    this.animateTo(dx, dir, duration, EASE_OUT);
   }
 
   protected onCancel() {
-    if (this.lock === 'h') this.snapBack();
-    this.reset();
-  }
-
-  private reset() {
+    if (this.id === null) return;
+    const wasH = this.lock === 'h';
+    const dx = this.dx;
     this.id = null;
     this.lock = null;
-    this.dx = 0;
+    if (wasH) this.animateTo(dx, 0, 180, EASE_OUT);
   }
 
-  private snapBack() {
-    this.el.style.transition = 'transform 180ms ease-out';
-    this.el.style.transform = '';
+  private velocity(e: PointerEvent) {
+    const s = [...this.samples, { x: e.clientX, t: e.timeStamp }];
+    const first = s.find((p) => e.timeStamp - p.t < 100) ?? s[0];
+    const dt = e.timeStamp - first.t;
+    return dt > 0 ? (e.clientX - first.x) / dt : 0;
   }
 
-  /** Alten Inhalt hinausschieben, umschalten, neuen Inhalt von der anderen Seite hereinschieben */
-  private slide(dir: 1 | -1) {
+  /** Von `from` (px) zur Zielposition gleiten; bei dir ≠ 0 anschließend umschalten */
+  private animateTo(from: number, dir: 1 | -1 | 0, duration: number, easing: string) {
     const el = this.el;
-    if (matchMedia('(prefers-reduced-motion: reduce)').matches) {
-      el.style.transition = '';
+    const to = dir ? -dir * el.clientWidth : 0;
+    const finish = () => {
+      if (dir) {
+        this.swipe.emit(dir);
+        // Neue Inhalte sofort rendern, bevor der Streifen zurückspringt – sonst flackert es
+        this.appRef.tick();
+      }
       el.style.transform = '';
-      this.swipe.emit(dir);
+      this.busy = false;
+    };
+    if (matchMedia('(prefers-reduced-motion: reduce)').matches || from === to) {
+      finish();
       return;
     }
-    const off = el.clientWidth * 0.35;
-    el.style.transition = 'transform 120ms ease-in, opacity 120ms ease-in';
-    el.style.transform = `translateX(${-dir * off}px)`;
-    el.style.opacity = '0';
-    setTimeout(() => {
-      this.swipe.emit(dir);
-      el.style.transition = 'none';
-      el.style.transform = `translateX(${dir * off}px)`;
-      requestAnimationFrame(() => {
-        el.style.transition = 'transform 180ms ease-out, opacity 180ms ease-out';
-        el.style.transform = '';
-        el.style.opacity = '';
-      });
-    }, 120);
+    this.busy = true;
+    el.style.transform = `translate3d(${to}px, 0, 0)`;
+    const anim = el.animate([{ transform: `translate3d(${from}px, 0, 0)` }, { transform: `translate3d(${to}px, 0, 0)` }], {
+      duration,
+      easing,
+    });
+    anim.finished.then(finish, finish);
   }
 }
