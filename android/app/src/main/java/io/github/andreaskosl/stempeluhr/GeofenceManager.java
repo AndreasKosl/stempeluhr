@@ -1,6 +1,7 @@
 package io.github.andreaskosl.stempeluhr;
 
 import android.Manifest;
+import android.annotation.SuppressLint;
 import android.app.PendingIntent;
 import android.content.Context;
 import android.content.Intent;
@@ -38,6 +39,7 @@ final class GeofenceManager {
      * Gleicht die registrierten Geofences mit der Konfiguration ab.
      * @param force auch registrieren, wenn sich nichts geändert hat (nach Neustart/Update)
      */
+    @SuppressLint("MissingPermission") // Berechtigungen werden unten selbst geprüft
     static void sync(Context ctx, boolean force) {
         NativeState state = new NativeState(ctx);
         JSONObject cfg = state.config();

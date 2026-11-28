@@ -33,10 +33,14 @@ export class Reminders {
     if (n.breaks && !paused) {
       // Arbeitszeit läuft ab jetzt weiter; Start in der Zukunft (Verzögerung) zählt erst ab Beginn
       const from = Math.max(now, w.start);
-      if (t.workedMin < 360 && t.pauseMin < 30) {
+      // auch schon eingetragene, noch bevorstehende Pausen (z. B. Mittagspause per Button) zählen
+      const pauseMin = t.entries
+        .filter((e) => e.kind === 'pause')
+        .reduce((s, e) => s + ((e.end ?? now) - e.start) / MINUTE, 0);
+      if (t.workedMin < 360 && pauseMin < 30) {
         out.push({ id: REMINDER_IDS.break6, at: from + (360 - t.workedMin) * MINUTE, title: 'Zeit für eine Pause', text: '6 Stunden gearbeitet – ab 6 h sind 30 Minuten Pause vorgeschrieben.' });
       }
-      if (t.workedMin < 540 && t.pauseMin < 45) {
+      if (t.workedMin < 540 && pauseMin < 45) {
         out.push({ id: REMINDER_IDS.break9, at: from + (540 - t.workedMin) * MINUTE, title: 'Pause nachholen', text: '9 Stunden gearbeitet – ab 9 h sind 45 Minuten Pause vorgeschrieben.' });
       }
     }

@@ -99,11 +99,11 @@ export class Tracking {
           source: 'geofence',
           startEventId: e.id,
         });
-        done.push(`eingestempelt ${fmtTime(e.at)}`);
+        done.push(`Automatisch eingestempelt ${fmtTime(e.at)}`);
       } else if (e.type === 'gehen') {
         if (!this.calc.runningWork()) continue;
         this.endWork(Math.floor(e.at / MINUTE) * MINUTE, e.id);
-        done.push(`ausgestempelt ${fmtTime(e.at)}`);
+        done.push(`Automatisch ausgestempelt ${fmtTime(e.at)}`);
       } else if (e.type === 'undo' && e.ref && !events.some((x) => x.id === e.ref)) {
         const entries = this.store.data().entries;
         const started = entries.find((x) => x.startEventId === e.ref);
@@ -117,7 +117,7 @@ export class Tracking {
         }
       }
     }
-    return done.length ? `Automatisch ${done.join(', ')}` : null;
+    return done.length ? done.join(' · ') : null;
   }
 
   /** Trägt die Standard-Mittagspause (z. B. 11:30–12:00) für einen Tag ein. */

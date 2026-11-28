@@ -1,6 +1,7 @@
 package io.github.andreaskosl.stempeluhr;
 
 import android.Manifest;
+import android.annotation.SuppressLint;
 import android.app.NotificationChannel;
 import android.app.NotificationManager;
 import android.app.PendingIntent;
@@ -51,6 +52,7 @@ final class Notifications {
             .setAutoCancel(true);
     }
 
+    @SuppressLint("MissingPermission") // geprüft in der ersten Zeile
     static void show(Context ctx, int id, NotificationCompat.Builder b) {
         if (ContextCompat.checkSelfPermission(ctx, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) return;
         NotificationManagerCompat.from(ctx).notify(id, b.build());

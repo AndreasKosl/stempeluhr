@@ -57,6 +57,12 @@ export class CalendarSync {
       if (!this.enabled() && !d.pendingCalendarDeletes.length) return;
       untracked(() => this.schedule());
     });
+    // Noch nie gewählt (auch nach Backup-Import) → Kalender „Arbeit“ übernehmen, sobald die Liste da ist
+    effect(() => {
+      if (this.settings().calendarId !== null) return;
+      const arbeit = this.calendars().find((c) => c.name.trim().toLowerCase() === DEFAULT_CALENDAR.toLowerCase());
+      if (arbeit) untracked(() => this.store.updateSettings({ calendarId: arbeit.id }));
+    });
     void App.addListener('resume', () => void this.init());
     void this.init();
   }
@@ -73,10 +79,6 @@ export class CalendarSync {
       this.permission.set(p.calendar === 'granted' ? 'granted' : p.calendar === 'denied' ? 'denied' : 'prompt');
       if (p.calendar !== 'granted') return;
       await this.loadCalendars();
-      if (this.settings().calendarId === null) {
-        const arbeit = this.calendars().find((c) => c.name.trim().toLowerCase() === DEFAULT_CALENDAR.toLowerCase());
-        if (arbeit) this.store.updateSettings({ calendarId: arbeit.id });
-      }
       this.schedule(0);
     } catch (e) {
       this.error.set((e as Error).message);

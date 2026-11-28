@@ -21,7 +21,7 @@ await shot(page, '04-monat');
 await page.getByRole('button', { name: 'Jahr' }).click();
 await page.waitForTimeout(300);
 await shot(page, '05-jahr');
-console.log('Jahr:', (await page.locator('.card.primary').innerText()).replace(/\s+/g, ' '));
+console.log('Jahr:', (await page.locator('.pane:not(.prev):not(.next) .card.primary').innerText()).replace(/\s+/g, ' '));
 
 await page.goto(`${BASE}/#/abwesenheiten`);
 const yearLabel = page.locator('.content > .row span.grow').first();
