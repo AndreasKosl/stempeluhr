@@ -2,6 +2,7 @@ import { Injectable, inject } from '@angular/core';
 import { Router } from '@angular/router';
 import { App } from '@capacitor/app';
 import { Capacitor } from '@capacitor/core';
+import { CalendarSync } from './calendar';
 import { Ui } from './ui';
 
 /** Verbindung zur Android-Hülle: Zurück-Taste, später Geofence-Ereignisse und Erinnerungen. */
@@ -9,6 +10,8 @@ import { Ui } from './ui';
 export class NativeBridge {
   private ui = inject(Ui);
   private router = inject(Router);
+  // Früh instanziieren, damit der Kalender-Sync ab App-Start läuft
+  private calendar = inject(CalendarSync);
   readonly native = Capacitor.isNativePlatform();
 
   init() {

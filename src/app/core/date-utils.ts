@@ -114,10 +114,6 @@ export function fmtRange(a: string, b: string): string {
   return `${fmtDate(a).slice(0, 6)} – ${fmtDate(b)}`;
 }
 
-/** iCalendar-Zeitstempel in UTC, z. B. "20261122T204655Z" */
-export const icsStamp = (): string =>
-  Temporal.Now.instant().toString({ smallestUnit: 'second' }).replace(/[-:]/g, '');
-
 export const hoursToMin = (h: number): number => Math.round(h * 60);
 
 /** "1:30" / "-0:45" / "1,5" → Minuten */

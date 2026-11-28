@@ -2,10 +2,12 @@ import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@a
 import { FormsModule } from '@angular/forms';
 import { exportBackup, parseBackup } from '../core/backup';
 import { Calc } from '../core/calc';
+import { CalendarSync } from '../core/calendar';
 import { fmtDuration, parseDuration, todayKey } from '../core/date-utils';
 import { Geo, PlaceResult } from '../core/geo';
 import { STATES } from '../core/holidays';
 import { OfficeLocation, OvertimeAdjustment, PLACE_LABELS, Settings, WorkPlan, emptyData, uid } from '../core/models';
+import { Stempel } from '../native/stempel';
 import { Store } from '../core/store';
 import { shareFile } from '../core/files';
 import { Ui } from '../core/ui';
@@ -34,6 +36,7 @@ export class EinstellungenPage {
   protected readonly placeLabels = PLACE_LABELS;
   protected readonly version = APP_VERSION;
   protected updates = inject(Updates);
+  protected cal = inject(CalendarSync);
 
   protected s = computed(() => this.store.data().settings);
   protected plans = computed(() => [...this.calc.plans()].reverse());
@@ -57,6 +60,26 @@ export class EinstellungenPage {
 
   update(s: Partial<Settings>) {
     this.store.updateSettings(s);
+  }
+
+  async changeCalendar(id: string) {
+    const old = this.s().calendarId;
+    if (id === (old ?? '')) return;
+    const hasEvents = this.store.data().absences.some((a) => a.calendarEventId);
+    if (hasEvents && !(await this.ui.confirm(
+      id ? 'Kalender wechseln?' : 'Nicht mehr eintragen?',
+      id ? 'Die Termine werden aus dem bisherigen Kalender entfernt und im neuen angelegt.' : 'Die bisher eingetragenen Termine werden aus dem Kalender entfernt.',
+      id ? 'Wechseln' : 'Entfernen',
+    ))) {
+      // Auswahl im Select zurücksetzen
+      this.update({ calendarId: old });
+      return;
+    }
+    this.store.changeCalendar(id);
+  }
+
+  openAppSettings() {
+    void Stempel.openAppSettings();
   }
 
   planExists(id: string) {
@@ -205,7 +228,7 @@ export class EinstellungenPage {
       if (!ok) return;
       if (keepUni) {
         result.data.entries.push(...this.store.data().entries.filter((e) => e.kind === 'uni'));
-        result.data.settings = { ...result.data.settings, googleClientId: this.s().googleClientId, theme: this.s().theme };
+        result.data.settings = { ...result.data.settings, theme: this.s().theme };
       }
       this.store.replaceAll(result.data);
       this.ui.show('Import abgeschlossen');

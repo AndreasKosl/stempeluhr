@@ -85,25 +85,42 @@ export class Store {
       const a = d.absences.find((x) => x.id === id);
       return {
         absences: d.absences.filter((x) => x.id !== id),
-        pendingCalendarDeletes: a?.googleEventId
-          ? [...d.pendingCalendarDeletes, a.googleEventId]
+        pendingCalendarDeletes: a?.calendarEventId
+          ? [...d.pendingCalendarDeletes, a.calendarEventId]
           : d.pendingCalendarDeletes,
       };
     });
   }
 
-  markCalendarAdded(id: string) {
-    const now = nowMs();
-    this.patch((d) => ({ absences: d.absences.map((a) => (a.id === id ? { ...a, calendarAddedAt: now } : a)) }));
+  /**
+   * Ergebnis eines Kalender-Syncs: neue Event-IDs (`null` = Termin wurde entfernt) und erledigte Löschungen.
+   * @param startedAt Beginn des Syncs – währenddessen geänderte Abwesenheiten bleiben offen
+   */
+  markAbsencesSynced(map: Map<string, string | null>, deletedIds: string[], startedAt: number) {
+    if (!map.size && !deletedIds.length) return;
+    this.patch((d) => {
+      // während des Syncs gelöschte Abwesenheiten: frisch angelegte Termine beim nächsten Mal entfernen
+      const orphans = [...map].filter(([id, ev]) => ev && !d.absences.some((a) => a.id === id)).map(([, ev]) => ev!);
+      return {
+        absences: d.absences.map((a) => {
+          if (!map.has(a.id)) return a;
+          const eventId = map.get(a.id);
+          return eventId ? { ...a, calendarEventId: eventId, calendarSyncedAt: startedAt } : stripCalendar(a);
+        }),
+        pendingCalendarDeletes: [...d.pendingCalendarDeletes.filter((x) => !deletedIds.includes(x)), ...orphans],
+      };
+    });
   }
 
-  markAbsencesSynced(map: Map<string, string>, deletedIds: string[]) {
-    const now = nowMs();
+  /** Anderer Zielkalender: alte Termine dort löschen, alles im neuen Kalender neu anlegen. */
+  changeCalendar(calendarId: string) {
     this.patch((d) => ({
-      absences: d.absences.map((a) =>
-        map.has(a.id) ? { ...a, googleEventId: map.get(a.id), googleSyncedAt: now } : a,
-      ),
-      pendingCalendarDeletes: d.pendingCalendarDeletes.filter((x) => !deletedIds.includes(x)),
+      settings: { ...d.settings, calendarId },
+      pendingCalendarDeletes: [
+        ...d.pendingCalendarDeletes,
+        ...d.absences.map((a) => a.calendarEventId).filter((x): x is string => !!x),
+      ],
+      absences: d.absences.map(stripCalendar),
     }));
   }
 
@@ -137,17 +154,31 @@ export class Store {
   }
 }
 
-function normalize(d: Partial<AppData>): AppData {
+export function stripCalendar(a: Absence): Absence {
+  const { calendarEventId: _e, calendarSyncedAt: _s, ...rest } = a;
+  return rest;
+}
+
+/** Felder aus der PWA-Zeit (Google Calendar API / Kalender-Link) */
+type LegacyAbsence = Absence & { googleEventId?: string; googleSyncedAt?: number; calendarAddedAt?: number };
+type LegacySettings = Settings & { googleClientId?: string; googleCalendarId?: string };
+
+export function normalize(d: Partial<AppData>): AppData {
   const base = emptyData();
+  const { googleClientId: _c, googleCalendarId: _g, ...settings } = (d.settings ?? {}) as Partial<LegacySettings>;
   return {
     ...base,
     ...d,
     version: 1,
     entries: d.entries ?? [],
-    absences: d.absences ?? [],
+    absences: (d.absences ?? []).map((a) => {
+      const { googleEventId: _e, googleSyncedAt: _s, calendarAddedAt: _a, ...rest } = a as LegacyAbsence;
+      return rest;
+    }),
     plans: d.plans ?? [],
     adjustments: d.adjustments ?? [],
-    pendingCalendarDeletes: d.pendingCalendarDeletes ?? [],
-    settings: { ...defaultSettings(), ...(d.settings ?? {}) },
+    // Gerätekalender-IDs sind Zahlen; Google-API-IDs der PWA lassen sich hier nicht löschen
+    pendingCalendarDeletes: (d.pendingCalendarDeletes ?? []).filter((x) => /^\d+$/.test(x)),
+    settings: { ...defaultSettings(), ...settings },
   };
 }

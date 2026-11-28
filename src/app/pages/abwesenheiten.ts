@@ -1,9 +1,9 @@
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { NgTemplateOutlet } from '@angular/common';
-import { RouterLink } from '@angular/router';
+import { Router } from '@angular/router';
 import { Calc } from '../core/calc';
 import { Clock } from '../core/clock';
-import { GoogleCalendarSync, buildIcs, googleCalendarLink, shareOrDownload } from '../core/calendar';
+import { CalendarSync } from '../core/calendar';
 import { fmtRange } from '../core/date-utils';
 import { ABSENCE_ICONS, ABSENCE_LABELS, Absence } from '../core/models';
 import { Store } from '../core/store';
@@ -11,7 +11,6 @@ import { Ui } from '../core/ui';
 import { AbsenceEditor } from '../shared/absence-editor';
 import { Icon } from '../shared/icon';
 import { NumPipe } from '../shared/pipes';
-import { Sheet } from '../shared/sheet';
 
 interface Row {
   id: string;
@@ -28,7 +27,7 @@ interface Row {
 
 @Component({
   selector: 'app-abwesenheiten',
-  imports: [Icon, NumPipe, AbsenceEditor, Sheet, RouterLink, NgTemplateOutlet],
+  imports: [Icon, NumPipe, AbsenceEditor, NgTemplateOutlet],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './abwesenheiten.html',
   styles: `
@@ -50,16 +49,15 @@ interface Row {
       height: 100%;
       background: none;
     }
-    .cal-btn {
-      color: var(--primary);
-    }
-    .synced {
-      color: var(--positive);
-    }
-    .sheet-text {
-      margin: 0;
-      font-size: 14px;
+    .cal-state {
+      display: inline-flex;
       color: var(--on-surface-variant);
+      opacity: 0.6;
+      padding: 0 4px;
+    }
+    .cal-state.synced {
+      color: var(--positive);
+      opacity: 1;
     }
   `,
 })
@@ -68,17 +66,16 @@ export class AbwesenheitenPage {
   private clock = inject(Clock);
   private store = inject(Store);
   private ui = inject(Ui);
-  protected gsync = inject(GoogleCalendarSync);
+  private router = inject(Router);
+  protected cal = inject(CalendarSync);
 
   protected readonly labels = ABSENCE_LABELS;
   protected readonly icons = ABSENCE_ICONS;
 
+  protected settings = computed(() => this.store.data().settings);
   protected year = signal(Number(this.clock.today().slice(0, 4)));
   protected showHolidays = signal(false);
   protected editing = signal<Absence | null | undefined>(undefined);
-  protected calendarSheet = signal(false);
-
-  protected settings = computed(() => this.store.data().settings);
   protected vac = computed(() => this.calc.vacation(this.year()));
   protected other = computed(() => ({
     krank: this.calc.absenceDays('krank', this.year()),
@@ -103,8 +100,7 @@ export class AbwesenheitenPage {
         note: a.type === 'feiertag' ? undefined : a.note,
         start: a.start,
         past: a.end < today,
-        synced:
-          (!!a.googleEventId && (a.googleSyncedAt ?? 0) >= a.updatedAt) || (a.calendarAddedAt ?? 0) >= a.updatedAt,
+        synced: this.cal.isSynced(a),
       }));
     if (this.showHolidays()) {
       for (const h of this.calc.legalHolidays()) {
@@ -131,49 +127,24 @@ export class AbwesenheitenPage {
     return ABSENCE_ICONS[t];
   }
 
-  link(a: Absence) {
-    return googleCalendarLink(a);
-  }
-
-  markAdded(a: Absence) {
-    this.store.markCalendarAdded(a.id);
-  }
-
   vacPct(v: number) {
     const e = this.vac().entitlement;
     return e > 0 ? Math.min(100, (v / e) * 100) : 0;
   }
 
-  private exportable(onlyFuture: boolean) {
-    const today = this.clock.today();
-    return this.store
-      .data()
-      .absences.filter((a) => a.type !== 'feiertag' || this.settings().calendarIncludeHolidays)
-      .filter((a) => !onlyFuture || a.end >= today);
-  }
-
-  async exportIcs(onlyFuture: boolean) {
-    const list = this.exportable(onlyFuture);
-    if (!list.length) {
-      this.ui.show('Keine Abwesenheiten zum Exportieren');
+  /** Kopfzeilen-Symbol: jetzt synchronisieren bzw. Kalender einrichten */
+  async syncNow() {
+    if (!this.cal.available) {
+      this.ui.show('Kalender-Sync gibt es nur in der Android-App');
       return;
     }
-    try {
-      const r = await shareOrDownload(buildIcs(list), 'abwesenheiten.ics', 'text/calendar');
-      this.ui.show(r === 'shared' ? `${list.length} Termine geteilt` : `${list.length} Termine als .ics gespeichert`);
-      this.calendarSheet.set(false);
-    } catch {
-      /* abgebrochen */
+    if (!this.cal.enabled() || this.cal.permission() !== 'granted') {
+      void this.router.navigateByUrl('/einstellungen');
+      this.ui.show('Bitte zuerst einen Kalender wählen');
+      return;
     }
-  }
-
-  async syncGoogle() {
-    try {
-      const r = await this.gsync.sync();
-      this.ui.show(`Kalender synchronisiert: ${r.created} neu, ${r.updated} aktualisiert, ${r.deleted} gelöscht`, undefined, 6000);
-      this.calendarSheet.set(false);
-    } catch (e) {
-      this.ui.show((e as Error).message, undefined, 6000);
-    }
+    const r = await this.cal.sync();
+    if (r) this.ui.show(`Kalender aktuell: ${r.created} neu, ${r.updated} aktualisiert, ${r.deleted} gelöscht`, undefined, 5000);
+    else if (this.cal.error()) this.ui.show(`Kalender-Sync fehlgeschlagen: ${this.cal.error()}`, undefined, 6000);
   }
 }

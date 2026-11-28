@@ -30,11 +30,9 @@ export interface Absence {
   halfDay?: boolean;
   note?: string;
   updatedAt: number;
-  /** Google-Kalender-Event-ID nach Synchronisation */
-  googleEventId?: string;
-  googleSyncedAt?: number;
-  /** Zeitpunkt, zu dem der Termin per Link in den Kalender übernommen wurde */
-  calendarAddedAt?: number;
+  /** Event-ID im Gerätekalender nach Synchronisation */
+  calendarEventId?: string;
+  calendarSyncedAt?: number;
 }
 
 /** Arbeitsplan, gültig ab `validFrom` bis zum nächsten Plan. */
@@ -74,8 +72,8 @@ export interface Settings {
   offices: OfficeLocation[];
   autoLocation: boolean;
   defaultPlace: Place;
-  googleClientId: string;
-  googleCalendarId: string;
+  /** Gerätekalender für Abwesenheiten; `null` = noch nie gewählt (dann wird „Arbeit“ vorgeschlagen), '' = aus */
+  calendarId: string | null;
   calendarIncludeHolidays: boolean;
   theme: ThemeMode;
 }
@@ -87,7 +85,7 @@ export interface AppData {
   plans: WorkPlan[];
   adjustments: OvertimeAdjustment[];
   settings: Settings;
-  /** Gelöschte, bereits synchronisierte Kalendertermine – werden beim nächsten Sync entfernt */
+  /** Event-IDs gelöschter, bereits synchronisierter Kalendertermine – werden beim nächsten Sync entfernt */
   pendingCalendarDeletes: string[];
 }
 
@@ -131,8 +129,7 @@ export function defaultSettings(): Settings {
     offices: [],
     autoLocation: true,
     defaultPlace: 'homeoffice',
-    googleClientId: '',
-    googleCalendarId: 'primary',
+    calendarId: null,
     calendarIncludeHolidays: false,
     theme: 'system',
   };

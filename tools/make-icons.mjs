@@ -34,10 +34,6 @@ const browser = await chromium.launch({ channel: 'chrome' });
 const page = await browser.newPage();
 const jobs = [
   ['any', 192, 'icon-192x192'],
-  ['any', 512, 'icon-512x512'],
-  ['maskable', 192, 'maskable-192x192'],
-  ['maskable', 512, 'maskable-512x512'],
-  ['monochrome', 512, 'monochrome-512x512'],
 ];
 const render = async (kind, size, path) => {
   await page.setViewportSize({ width: size, height: size });

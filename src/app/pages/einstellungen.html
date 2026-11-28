@@ -138,24 +138,46 @@
   <!-- Kalender -->
   <h3 class="section-title">Kalender</h3>
   <div class="card col">
-    <p class="muted-text small" style="margin: 0">
-      Ohne Einrichtung: Abwesenheiten per Kalender-Symbol einzeln in Google Kalender anlegen oder als .ics teilen.
-      Für echte Synchronisation (anlegen, ändern, löschen) eine OAuth-Client-ID (Typ „Webanwendung“, Calendar API aktiviert,
-      diese App-Adresse als JavaScript-Ursprung) aus der Google Cloud Console eintragen.
-    </p>
-    <div class="field">
-      <label for="gcid">Google OAuth-Client-ID</label>
-      <input id="gcid" type="text" autocomplete="off" placeholder="…apps.googleusercontent.com" [ngModel]="s().googleClientId" (ngModelChange)="update({ googleClientId: $event.trim() })" />
-    </div>
-    <div class="field">
-      <label for="gcal">Kalender-ID</label>
-      <input id="gcal" type="text" autocomplete="off" [ngModel]="s().googleCalendarId" (ngModelChange)="update({ googleCalendarId: $event.trim() || 'primary' })" />
-      <span class="hint">„primary“ = Hauptkalender, oder ID eines eigenen Kalenders</span>
-    </div>
-    <label class="switch-row">
-      <span class="main"><span>Feiertage mit exportieren</span><span class="supporting">Nur manuell eingetragene (z. B. Heiligabend)</span></span>
-      <input type="checkbox" [ngModel]="s().calendarIncludeHolidays" (ngModelChange)="update({ calendarIncludeHolidays: $event })" />
-    </label>
+    @if (!cal.available) {
+      <p class="muted-text small" style="margin: 0">Die Kalender-Synchronisation gibt es nur in der Android-App.</p>
+    } @else if (cal.permission() !== 'granted') {
+      <p class="muted-text small" style="margin: 0">
+        Abwesenheiten werden automatisch als ganztägige Termine in einen Kalender auf dem Gerät eingetragen, geändert und gelöscht
+        – Google Kalender synchronisiert sie mit deinem Konto.
+      </p>
+      @if (cal.permission() === 'denied') {
+        <button class="btn tonal block" type="button" (click)="openAppSettings()"><app-icon name="settings" [size]="18" /> Kalenderzugriff in den Einstellungen erlauben</button>
+      } @else {
+        <button class="btn block" type="button" (click)="cal.requestPermission()"><app-icon name="event" [size]="18" /> Kalenderzugriff erlauben</button>
+      }
+    } @else {
+      <div class="field">
+        <label for="cal">Kalender für Abwesenheiten</label>
+        <select id="cal" [ngModel]="s().calendarId ?? ''" (ngModelChange)="changeCalendar($event)">
+          <option value="">– nicht eintragen –</option>
+          @for (c of cal.calendars(); track c.id) {
+            <option [value]="c.id">{{ c.name }}{{ c.name !== c.account ? ' · ' + c.account : '' }}</option>
+          }
+        </select>
+      </div>
+      <label class="switch-row">
+        <span class="main"><span>Feiertage eintragen</span><span class="supporting">Nur manuell eingetragene (z. B. Heiligabend)</span></span>
+        <input type="checkbox" [ngModel]="s().calendarIncludeHolidays" (ngModelChange)="update({ calendarIncludeHolidays: $event })" />
+      </label>
+      @if (cal.enabled()) {
+        <p class="muted-text small" style="margin: 0">
+          @if (cal.busy()) {
+            Synchronisiere …
+          } @else if (cal.error(); as err) {
+            Fehler: {{ err }}
+          } @else if (cal.pending()) {
+            {{ cal.pending() }} Änderung{{ cal.pending() === 1 ? '' : 'en' }} ausstehend
+          } @else {
+            Alle Abwesenheiten sind im Kalender.
+          }
+        </p>
+      }
+    }
   </div>
 
   <!-- Darstellung -->

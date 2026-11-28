@@ -1,6 +1,6 @@
 <header class="topbar">
   <h1>Abwesenheiten</h1>
-  <button class="icon-btn" type="button" (click)="calendarSheet.set(true)" aria-label="Kalender"><app-icon name="sync" /></button>
+  <button class="icon-btn" type="button" (click)="syncNow()" [disabled]="cal.busy()" aria-label="Kalender synchronisieren"><app-icon name="sync" /></button>
 </header>
 
 <div class="content">
@@ -93,10 +93,10 @@
       <span class="title">{{ r.title }}</span>
       <span class="supporting">{{ r.range }} · {{ r.days | num }} {{ r.days === 1 ? 'Tag' : 'Tage' }}{{ r.note ? ' · ' + r.note : '' }}</span>
     </span>
-    @if (r.absence) {
-      <a class="icon-btn cal-btn" [class.synced]="r.synced" [href]="link(r.absence)" target="_blank" rel="noopener" (click)="$event.stopPropagation(); markAdded(r.absence)" aria-label="Zu Google Kalender hinzufügen">
-        <app-icon [name]="r.synced ? 'check' : 'calendar_add'" [size]="22" />
-      </a>
+    @if (r.absence && cal.enabled()) {
+      <span class="cal-state" [class.synced]="r.synced" [attr.aria-label]="r.synced ? 'Im Kalender' : 'Noch nicht im Kalender'">
+        <app-icon [name]="r.synced ? 'check' : 'calendar_add'" [size]="20" />
+      </span>
     }
   </div>
 </ng-template>
@@ -105,25 +105,4 @@
 
 @if (editing() !== undefined) {
   <app-absence-editor [absence]="editing() ?? null" (closed)="editing.set(undefined)" />
-}
-
-@if (calendarSheet()) {
-  <app-sheet title="Kalender" (closed)="calendarSheet.set(false)">
-    <p class="sheet-text">
-      Einzelne Abwesenheiten lassen sich über das Kalender-Symbol direkt in Google Kalender anlegen. Für alle auf einmal:
-    </p>
-    @if (settings().googleClientId) {
-      <button class="btn block" type="button" (click)="syncGoogle()" [disabled]="gsync.busy()">
-        <app-icon name="sync" [size]="18" /> {{ gsync.busy() ? 'Synchronisiere …' : 'Mit Google Kalender synchronisieren' }}
-      </button>
-    }
-    <button class="btn tonal block" type="button" (click)="exportIcs(true)"><app-icon name="share" [size]="18" /> Anstehende als .ics teilen</button>
-    <button class="btn outlined block" type="button" (click)="exportIcs(false)"><app-icon name="download" [size]="18" /> Alle als .ics exportieren</button>
-    <p class="sheet-text">
-      Die .ics-Datei nutzt feste IDs – ein erneuter Import aktualisiert Termine statt sie zu duplizieren.
-      @if (!settings().googleClientId) {
-        Für automatische Synchronisation (inkl. Löschen) eine Google-Client-ID unter <a routerLink="/einstellungen" (click)="calendarSheet.set(false)">Mehr → Kalender</a> hinterlegen.
-      }
-    </p>
-  </app-sheet>
 }

@@ -1,5 +1,6 @@
 import { dateKey, fmtTime, isoToMs, nowMs, utcDateKey, zoned } from './date-utils';
 import { holidaysFor } from './holidays';
+import { stripCalendar } from './store';
 import {
   Absence,
   AbsenceType,
@@ -23,7 +24,10 @@ export interface ImportResult {
 export function parseBackup(json: unknown): ImportResult {
   const o = json as Record<string, unknown>;
   if (o && o['app'] === 'stempeluhr-pwa' && o['data']) {
-    const data = { ...emptyData(), ...(o['data'] as AppData) };
+    const raw = { ...emptyData(), ...(o['data'] as AppData) };
+    // Event-IDs gelten nur auf dem Gerät, auf dem exportiert wurde – beim nächsten Sync werden
+    // gleiche Termine (Titel + Datum) im Kalender wiedererkannt statt doppelt angelegt.
+    const data = { ...raw, absences: raw.absences.map(stripCalendar), pendingCalendarDeletes: [] };
     return {
       data,
       format: 'stempeluhr-pwa',

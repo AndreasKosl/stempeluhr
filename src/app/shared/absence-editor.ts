@@ -1,7 +1,6 @@
 import { ChangeDetectionStrategy, Component, OnInit, computed, inject, input, output, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { Calc } from '../core/calc';
-import { googleCalendarLink } from '../core/calendar';
 import { todayKey } from '../core/date-utils';
 import { ABSENCE_ICONS, ABSENCE_LABELS, Absence, AbsenceType } from '../core/models';
 import { Store } from '../core/store';
@@ -55,7 +54,6 @@ import { Sheet } from './sheet';
       <ng-container actions>
         @if (absence(); as a) {
           <button class="btn text" type="button" (click)="remove()"><app-icon name="delete" [size]="18" /></button>
-          <a class="btn text" [href]="calLink()" target="_blank" rel="noopener"><app-icon name="calendar_add" [size]="18" /> Kalender</a>
         }
         <span class="spacer"></span>
         <button class="btn text" type="button" (click)="closed.emit()">Abbrechen</button>
@@ -96,11 +94,6 @@ export class AbsenceEditor implements OnInit {
     });
   });
 
-  protected calLink = computed(() => {
-    const a = this.absence();
-    return a ? googleCalendarLink(a) : '';
-  });
-
   ngOnInit() {
     const a = this.absence();
     if (a) {
@@ -133,8 +126,6 @@ export class AbsenceEditor implements OnInit {
       end: this.end(),
       halfDay: this.start() === this.end() && this.halfDay(),
       note: this.note().trim() || undefined,
-      googleEventId: this.absence()?.googleEventId,
-      googleSyncedAt: this.absence()?.googleSyncedAt,
     });
     this.closed.emit();
     this.ui.show(`${ABSENCE_LABELS[this.type()]} gespeichert`);
